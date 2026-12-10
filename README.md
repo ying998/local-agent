@@ -1,19 +1,58 @@
-# 本地智能体（零依赖）
+# 本地智能体（Node + Vue 3）
 
-一个本地 Node 转发服务 + 原生前端页面。API Key 只存在后端，浏览器里永远看不到。
+一个本地 Node 转发服务 + Vue 3 前端聊天页。API Key 只存在后端，浏览器里永远看不到。
 
 ## 启动
 
-1. 需要 Node.js 20 或更高（`node -v` 确认）
+1. 需要 Node.js 20.19 或更高（`node -v` 确认）
 2. 打开 `.env`，在 `API_KEY=` 后面填上你的 key
-3. 执行
+3. 安装依赖并构建前端（首次，或改过 `web/` 之后）
 
 ```powershell
 cd D:\self\local-agent
-node server.mjs
+npm install
+npm run build
 ```
 
-4. 浏览器打开 http://127.0.0.1:3210
+4. 启动服务
+
+```powershell
+npm start
+```
+
+5. 浏览器打开 http://127.0.0.1:3210
+
+### 开发模式
+
+改前端时不用反复 build，开两个终端：
+
+```powershell
+npm start          # 终端 1：后端 3210
+npm run dev        # 终端 2：Vite 5173，/api 已代理到 3210
+```
+
+然后访问 http://127.0.0.1:5173 ，改 `web/` 下的文件会热更新。
+改完执行 `npm run build` 把产物写进 `public/`，`npm start` 就是最新版本。
+
+## 目录
+
+```
+server.mjs              Node 服务：读 .env、转发 SSE、托管 public/
+web/                    Vue 3 源码（Vite + SFC）
+  index.html            开发用入口
+  src/main.js           createApp().mount('#app')
+  src/App.vue           页面骨架：侧栏 + 消息区 + 输入框
+  src/components/       ConversationList / MessageList / MessageBubble / ChatInput
+  src/composables/      useConversations（会话与存档）/ useChat（发送与流式）
+  src/lib/              api.js（SSE 解析）/ storage.js（localStorage）/ markdown.js / format.js
+  src/styles.css        全部样式
+public/                 构建产物，由 server.mjs 托管
+  index.html            构建后的页面
+  assets/               hash 命名的 js / css
+vite.config.js          root=web，产物输出到 public/，dev 代理 /api
+.env                    你的配置（含 key，不要提交到 git）
+.env.example            配置模板
+```
 
 ## 历史对话
 
@@ -57,15 +96,6 @@ curl.exe -N -X POST http://127.0.0.1:3210/api/chat -H "Content-Type: application
 
 看到一行行 `data: {...}` 就通了。
 
-## 目录
-
-```
-server.mjs          Node 服务：读 .env、转发 SSE、托管静态页
-.env                你的配置（含 key，不要提交到 git）
-.env.example        配置模板
-public/index.html   聊天界面
-```
-
 ## 常见错误
 
 | 现象 | 原因 |
@@ -74,7 +104,8 @@ public/index.html   聊天界面
 | 402 | 账户余额不足（DeepSeek 常见） |
 | 404 | BASE_URL 路径不对（LongCat 是 /openai/v1，DeepSeek 是 /v1） |
 | 502 连接上游失败 | 地址错，或被代理软件干扰 |
-| 页面 404 | 文件必须在 public/ 目录下 |
+| 页面空白 | 忘了 `npm run build`，public/ 里没有产物 |
+| npm install 报 EPERM | 用户级 npm cache 被拦，加 `--cache ./.npm-cache` |
 
 ## 安全
 
